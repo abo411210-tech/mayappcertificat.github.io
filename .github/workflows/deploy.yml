@@ -1,0 +1,40 @@
+name: Déploiement en production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Vérifications avant déploiement
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Déclencher le déploiement
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Appeler le webhook de déploiement de la plateforme
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK" ]; then
+            echo "::error::Le secret DEPLOY_WEBHOOK n'est pas configuré (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+          # Le webhook est un secret : il n'est jamais affiché dans les logs.
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            --request POST "$DEPLOY_WEBHOOK"
+
+          echo "Déploiement déclenché. Suivre l'avancement dans l'interface de la plateforme."
