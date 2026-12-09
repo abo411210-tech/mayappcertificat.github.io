@@ -1,8 +1,11 @@
 # Déploiement en production
 
 Ce document décrit la procédure sécurisée de mise en ligne de l'application
-sur un domaine fixe (`https://certificats.apc.dz`) avec GitHub et une
+sur un domaine fixe (`https://certificats.<domaine>.dz`) avec GitHub et une
 plateforme d'hébergement managée (Laravel Cloud, Forge, etc.).
+
+> Pour Laravel Cloud et l'enregistrement du domaine `.dz`, suivre le guide
+> détaillé [`DEPLOIEMENT-LARAVEL-CLOUD.md`](DEPLOIEMENT-LARAVEL-CLOUD.md).
 
 > Règle d'or : **aucun secret dans Git**. Les mots de passe, clés et webhooks
 > vivent uniquement dans les secrets GitHub et dans l'interface de la
@@ -21,10 +24,10 @@ plateforme d'hébergement managée (Laravel Cloud, Forge, etc.).
 ## 2. Domaine et certificat TLS
 
 1. Créer l'enregistrement DNS du domaine fixe :
-   - `certificats.apc.dz` → adresse fournie par la plateforme (CNAME ou A).
+   - `certificats.<domaine>.dz` → adresse fournie par la plateforme (CNAME ou A).
 2. Ajouter le domaine dans la plateforme d'hébergement.
 3. Activer le certificat TLS automatique (Let's Encrypt) et forcer HTTPS.
-4. Vérifier que `https://certificats.apc.dz` répond sans avertissement.
+4. Vérifier que `https://certificats.<domaine>.dz` répond sans avertissement.
 
 Le domaine ne doit **jamais** être un tunnel temporaire : les QR codes des
 certificats sont générés à partir de `CERTIFICAT_VERIFICATION_URL` et
@@ -57,8 +60,8 @@ Valeurs indispensables :
 APP_NAME="APC Résidence"
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://certificats.apc.dz
-CERTIFICAT_VERIFICATION_URL=https://certificats.apc.dz
+APP_URL=https://certificats.<domaine>.dz
+CERTIFICAT_VERIFICATION_URL=https://certificats.<domaine>.dz
 APP_KEY=            # générer avec : php artisan key:generate --show
 APP_LOCALE=fr
 APP_FALLBACK_LOCALE=fr
@@ -124,7 +127,7 @@ Cette commande réécrit les PDF existants avec l'URL de vérification courante.
 
 ## 6. Vérifications après déploiement
 
-- [ ] `https://certificats.apc.dz` s'ouvre en HTTPS.
+- [ ] `https://certificats.<domaine>.dz` s'ouvre en HTTPS.
 - [ ] Connexion administrateur / citoyen fonctionnelle.
 - [ ] Page publique `/verification/{code}` affiche les informations du certificat.
 - [ ] Un QR code imprimé ouvre bien cette page depuis un téléphone.

@@ -25,6 +25,12 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // Les pages privées et la vérification publique ne doivent pas être
+        // indexées par les moteurs de recherche (données personnelles).
+        if ($request->user() !== null || $request->routeIs('certificats.verifier')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
         return $response;
     }
 }

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_les_entetes_de_securite_sont_presents(): void
     {
         $response = $this->get('/');
@@ -21,5 +24,13 @@ class SecurityHeadersTest extends TestCase
         $response = $this->get('/');
 
         $response->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_la_page_de_verification_n_est_pas_indexable(): void
+    {
+        $response = $this->get('/verification/code-inconnu');
+
+        $response->assertOk();
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 }

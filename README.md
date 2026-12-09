@@ -38,10 +38,12 @@ Puis régénérer les certificats : `php artisan certificats:regenerer`.
 
 ### Déploiement
 
-La procédure complète (domaine fixe `certificats.apc.dz`, secrets GitHub,
+La procédure complète (domaine fixe `certificats.<domaine>.dz`, secrets GitHub,
 variables de production, vérifications et sécurité) est décrite dans
-[DEPLOIEMENT.md](DEPLOIEMENT.md). Les workflows CI/CD se trouvent dans
-[`.github/workflows`](.github/workflows).
+[DEPLOIEMENT.md](DEPLOIEMENT.md). Pour Laravel Cloud et l'enregistrement d'un
+domaine `.dz`, voir le guide pas à pas
+[DEPLOIEMENT-LARAVEL-CLOUD.md](DEPLOIEMENT-LARAVEL-CLOUD.md). Les workflows
+CI/CD se trouvent dans [`.github/workflows`](.github/workflows).
 
 ## About Laravel
 
