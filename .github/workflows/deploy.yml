@@ -29,8 +29,10 @@ jobs:
           DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK }}
         run: |
           if [ -z "$DEPLOY_WEBHOOK" ]; then
-            echo "::error::Le secret DEPLOY_WEBHOOK n'est pas configuré (Settings > Secrets and variables > Actions)."
-            exit 1
+            # Laravel Cloud déploie automatiquement sur push : le webhook est
+            # optionnel. On l'ignore au lieu de faire échouer la CI.
+            echo "::notice::Aucun DEPLOY_WEBHOOK configuré : déploiement géré par la plateforme (Laravel Cloud) sur push."
+            exit 0
           fi
 
           # Le webhook est un secret : il n'est jamais affiché dans les logs.
