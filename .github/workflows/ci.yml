@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Inclure le workflow : sinon l'exécution autonome et l'appel depuis
+  # deploy.yml partagent le même groupe et s'annulent mutuellement.
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
