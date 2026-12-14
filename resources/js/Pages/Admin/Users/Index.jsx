@@ -93,14 +93,36 @@ export default function Index({ users }) {
                                             {user.commune?.nom_fr ?? '—'}
                                         </td>
                                         <td className="px-6 py-4">
-                                            {user.est_actif ? (
-                                                <Badge color="green">Actif</Badge>
-                                            ) : (
-                                                <Badge color="red">Désactivé</Badge>
-                                            )}
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {user.est_actif ? (
+                                                    <Badge color="green">Actif</Badge>
+                                                ) : (
+                                                    <Badge color="red">Désactivé</Badge>
+                                                )}
+                                                {user.email_verified_at ? (
+                                                    <Badge color="green">E-mail vérifié</Badge>
+                                                ) : (
+                                                    <Badge color="amber">E-mail non vérifié</Badge>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-end gap-2">
+                                                {!user.email_verified_at && (
+                                                    <button
+                                                        type="button"
+                                                        className={buttonClass('secondary', 'sm')}
+                                                        onClick={() =>
+                                                            router.post(
+                                                                route('admin.users.verifier-email', user.id),
+                                                                {},
+                                                                { preserveScroll: true },
+                                                            )
+                                                        }
+                                                    >
+                                                        Valider l'e-mail
+                                                    </button>
+                                                )}
                                                 <Link
                                                     href={route('admin.users.edit', user.id)}
                                                     className={buttonClass('secondary', 'sm')}

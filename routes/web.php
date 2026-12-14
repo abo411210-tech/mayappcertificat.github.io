@@ -16,7 +16,15 @@ Route::get('/verification/{code}', [VerificationController::class, 'show'])
     ->name('certificats.verifier');
 
 // --- Authentifié (Fortify gère login / 2FA / reset / vérif. e-mail) ---
-Route::middleware(['auth', 'verified', 'track.login'])->group(function () {
+// La vérification de l'e-mail ne bloque la connexion que si elle est
+// explicitement exigée (SMTP opérationnel). Voir config/auth.php.
+$middlewaresAuth = ['auth', 'track.login'];
+
+if (config('auth.exiger_verification_email')) {
+    $middlewaresAuth[] = 'verified';
+}
+
+Route::middleware($middlewaresAuth)->group(function () {
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -50,6 +58,10 @@ Route::middleware(['auth', 'verified', 'track.login'])->group(function () {
     // Administration
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::resource('users', Admin\UserController::class)->except('show');
+
+        // Valider manuellement l'adresse e-mail d'un compte (sans SMTP).
+        Route::post('users/{user}/verifier-email', [Admin\UserController::class, 'verifierEmail'])
+            ->name('users.verifier-email');
 
         // Routes explicites déclarées avant le resource : sinon « create » serait
         // capturé comme un identifiant par PUT|PATCH /communes/{commune}.

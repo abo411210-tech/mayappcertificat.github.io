@@ -40,6 +40,11 @@ class UserController extends Controller
 
         $user = DB::transaction(function () use ($request) {
             $user = User::create($request->validated());
+
+            // Compte créé par l'administration : l'adresse est validée d'office,
+            // aucun lien de vérification ne peut être envoyé sans SMTP.
+            $user->forceFill(['email_verified_at' => now()])->save();
+
             AuditService::log('user.cree', $user);
 
             return $user;
@@ -77,6 +82,28 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index')
             ->with('success', "L'utilisateur {$user->nom} a été modifié.");
+    }
+
+    /**
+     * Valider manuellement l'adresse e-mail d'un compte.
+     *
+     * Utile tant que l'envoi d'e-mails n'est pas configuré : l'administrateur
+     * atteste de la validité de l'adresse et débloque l'accès du compte.
+     */
+    public function verifierEmail(User $user): RedirectResponse
+    {
+        $this->authorize('update', $user);
+
+        if ($user->hasVerifiedEmail()) {
+            return back()->with('info', "L'adresse e-mail de {$user->nom} est déjà validée.");
+        }
+
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            AuditService::log('user.email_verifie', $user);
+        });
+
+        return back()->with('success', "L'adresse e-mail de {$user->nom} a été validée.");
     }
 
     public function destroy(User $user): RedirectResponse

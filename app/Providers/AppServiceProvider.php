@@ -23,8 +23,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Derrière un proxy TLS (Laravel Cloud, Cloudflare...), les URLs générées
-        // doivent rester en HTTPS dès lors que APP_URL est en HTTPS.
-        if (str_starts_with((string) config('app.url'), 'https://')) {
+        // doivent rester en HTTPS. On se base sur APP_URL en production et sur
+        // l'en-tête X-Forwarded-Proto pour les tunnels/proxys en local.
+        $forwardedProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+
+        if (str_starts_with((string) config('app.url'), 'https://') || $forwardedProto === 'https') {
             URL::forceScheme('https');
         }
 

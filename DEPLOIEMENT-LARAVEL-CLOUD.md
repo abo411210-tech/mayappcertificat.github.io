@@ -120,6 +120,9 @@ php artisan migrate --force
 php artisan storage:link
 php artisan optimize
 php artisan queue:restart
+
+# Une seule fois, si des comptes ont été créés avant le SMTP :
+php artisan utilisateurs:verifier-emails --tous
 ```
 
 ### 3.5 Worker et planificateur

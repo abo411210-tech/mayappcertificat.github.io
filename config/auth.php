@@ -114,4 +114,18 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Vérification de l'adresse e-mail
+    |--------------------------------------------------------------------------
+    |
+    | Tant que l'envoi d'e-mails (SMTP) n'est pas opérationnel, exiger la
+    | vérification enferme tous les comptes sur l'écran « Vérifiez votre
+    | adresse e-mail » : aucun lien ne peut arriver. Laisser à false pour
+    | autoriser la connexion ; passer à true une fois le SMTP configuré.
+    |
+    */
+
+    'exiger_verification_email' => env('EXIGER_VERIFICATION_EMAIL', false),
+
 ];
