@@ -3,7 +3,7 @@ import { Alert, Button } from '@/Components/UI';
 import DemandeForm, { valeursDepuisDemande } from './DemandeForm';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Edit({ demande, communes = [] }) {
+export default function Edit({ demande, communes = [], wilayas = [] }) {
     const form = useForm(valeursDepuisDemande(demande));
     const { errors, processing } = form;
 
@@ -25,7 +25,7 @@ export default function Edit({ demande, communes = [] }) {
                     <Alert variant="error">Certains champs sont invalides. Merci de vérifier le formulaire ci-dessous.</Alert>
                 )}
 
-                <DemandeForm communes={communes} form={form} />
+                <DemandeForm communes={communes} wilayas={wilayas} form={form} />
 
                 <div className="flex flex-wrap items-center justify-end gap-3">
                     <Link

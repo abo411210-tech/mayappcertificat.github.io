@@ -1,9 +1,10 @@
-import { Card, CardHeader, Field, Input, Select, Textarea } from '@/Components/UI';
+import { Card, CardHeader, Field, Input, Textarea } from '@/Components/UI';
 import { valeurDateInput } from '@/Components/DemandeUi';
 
 export function valeursInitialesDemande() {
     return {
-        commune_id: '',
+        commune: '',
+        wilaya: '',
         adresse_residence: '',
         date_debut_hebergement: '',
         observations: '',
@@ -28,7 +29,8 @@ export function valeursDepuisDemande(demande) {
     const hebergeur = demande.hebergeur ?? {};
 
     return {
-        commune_id: demande.commune_id ?? '',
+        commune: demande.commune?.nom_fr ?? '',
+        wilaya: demande.commune?.wilaya ?? '',
         adresse_residence: demande.adresse_residence ?? '',
         date_debut_hebergement: valeurDateInput(demande.date_debut_hebergement),
         observations: demande.observations ?? '',
@@ -48,7 +50,7 @@ export function valeursDepuisDemande(demande) {
     };
 }
 
-export default function DemandeForm({ communes = [], form, avecScan = false, pieceScannee = null }) {
+export default function DemandeForm({ communes = [], wilayas = [], form, avecScan = false, pieceScannee = null }) {
     const { data, setData, errors } = form;
 
     const majHebergeur = (champ, valeur) => {
@@ -62,40 +64,69 @@ export default function DemandeForm({ communes = [], form, avecScan = false, pie
 
                 <div className="space-y-5 px-6 py-5">
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <Field label="Commune" htmlFor="commune_id" required error={errors.commune_id}>
-                            <Select
-                                id="commune_id"
-                                value={data.commune_id}
-                                onChange={(event) => setData('commune_id', event.target.value)}
+                        <Field
+                            label="Commune"
+                            htmlFor="commune"
+                            required
+                            error={errors.commune}
+                            hint="Saisissez le nom de votre commune (ex. Corso)."
+                        >
+                            <Input
+                                id="commune"
+                                list="communes-suggestions"
+                                value={data.commune}
+                                onChange={(event) => setData('commune', event.target.value)}
+                                placeholder="Ex. Corso"
+                                autoComplete="off"
                                 required
-                            >
-                                <option value="">— Sélectionner une commune —</option>
+                            />
+                            <datalist id="communes-suggestions">
                                 {communes.map((commune) => (
-                                    <option key={commune.id} value={commune.id}>
-                                        {commune.nom_fr}
-                                        {commune.wilaya ? ` (${commune.wilaya})` : ''}
-                                    </option>
+                                    <option key={commune.id} value={commune.nom_fr} />
                                 ))}
-                            </Select>
+                            </datalist>
                         </Field>
 
                         <Field
-                            label="Date de début d'hébergement"
-                            htmlFor="date_debut_hebergement"
+                            label="Wilaya"
+                            htmlFor="wilaya"
                             required
-                            error={errors.date_debut_hebergement}
-                            hint="Date depuis laquelle vous résidez au domicile de l'hébergeur."
+                            error={errors.wilaya}
+                            hint="Saisissez la wilaya de la commune (ex. Boumerdès)."
                         >
                             <Input
-                                id="date_debut_hebergement"
-                                type="date"
-                                value={data.date_debut_hebergement}
-                                max={new Date().toISOString().slice(0, 10)}
-                                onChange={(event) => setData('date_debut_hebergement', event.target.value)}
+                                id="wilaya"
+                                list="wilayas-suggestions"
+                                value={data.wilaya}
+                                onChange={(event) => setData('wilaya', event.target.value)}
+                                placeholder="Ex. Boumerdès"
+                                autoComplete="off"
                                 required
                             />
+                            <datalist id="wilayas-suggestions">
+                                {wilayas.map((wilaya) => (
+                                    <option key={wilaya} value={wilaya} />
+                                ))}
+                            </datalist>
                         </Field>
                     </div>
+
+                    <Field
+                        label="Date de début d'hébergement"
+                        htmlFor="date_debut_hebergement"
+                        required
+                        error={errors.date_debut_hebergement}
+                        hint="Date depuis laquelle vous résidez au domicile de l'hébergeur."
+                    >
+                        <Input
+                            id="date_debut_hebergement"
+                            type="date"
+                            value={data.date_debut_hebergement}
+                            max={new Date().toISOString().slice(0, 10)}
+                            onChange={(event) => setData('date_debut_hebergement', event.target.value)}
+                            required
+                        />
+                    </Field>
 
                     <Field label="Adresse de résidence" htmlFor="adresse_residence" required error={errors.adresse_residence}>
                         <Input

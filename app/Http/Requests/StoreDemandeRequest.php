@@ -14,7 +14,8 @@ class StoreDemandeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'commune_id' => ['required', 'exists:communes,id'],
+            'commune' => ['required', 'string', 'max:120'],
+            'wilaya' => ['required', 'string', 'max:100'],
             'adresse_residence' => ['required', 'string', 'max:255'],
             'date_debut_hebergement' => ['required', 'date', 'before_or_equal:today'],
             'observations' => ['nullable', 'string', 'max:2000'],

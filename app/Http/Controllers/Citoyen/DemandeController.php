@@ -37,6 +37,7 @@ class DemandeController extends Controller
     {
         return Inertia::render('Citoyen/Demandes/Create', [
             'communes' => Commune::orderBy('nom_fr')->get(['id', 'nom_fr', 'wilaya']),
+            'wilayas' => config('wilayas'),
             'pieceScannee' => TypePiece::where('code', 'pieces_scannees')
                 ->where('est_actif', true)
                 ->first(['id', 'libelle']),
@@ -48,10 +49,12 @@ class DemandeController extends Controller
         $demande = DB::transaction(function () use ($request) {
             $data = $request->validated();
 
+            $commune = Commune::resoudre($data['commune'], $data['wilaya']);
+
             $demande = Demande::create([
                 'reference' => 'TMP-'.bin2hex(random_bytes(8)),
                 'user_id' => $request->user()->id,
-                'commune_id' => $data['commune_id'],
+                'commune_id' => $commune->id,
                 'statut' => StatutDemande::Brouillon,
                 'adresse_residence' => $data['adresse_residence'],
                 'date_debut_hebergement' => $data['date_debut_hebergement'],
@@ -124,16 +127,26 @@ class DemandeController extends Controller
         $this->authorize('update', $demande);
 
         return Inertia::render('Citoyen/Demandes/Edit', [
-            'demande' => $demande->load('hebergeur'),
+            'demande' => $demande->load('hebergeur', 'commune:id,nom_fr,wilaya'),
             'communes' => Commune::orderBy('nom_fr')->get(['id', 'nom_fr', 'wilaya']),
+            'wilayas' => config('wilayas'),
         ]);
     }
 
     public function update(UpdateDemandeRequest $request, Demande $demande)
     {
         $data = $request->validated();
-        $demande->update(collect($data)->except('hebergeur')->all());
-        $demande->hebergeur()->updateOrCreate(['demande_id' => $demande->id], $data['hebergeur']);
+
+        DB::transaction(function () use ($demande, $data) {
+            $commune = Commune::resoudre($data['commune'], $data['wilaya']);
+
+            $demande->update(collect($data)
+                ->except(['hebergeur', 'commune', 'wilaya'])
+                ->put('commune_id', $commune->id)
+                ->all());
+
+            $demande->hebergeur()->updateOrCreate(['demande_id' => $demande->id], $data['hebergeur']);
+        });
 
         AuditService::log('demande.modifiee', $demande);
 

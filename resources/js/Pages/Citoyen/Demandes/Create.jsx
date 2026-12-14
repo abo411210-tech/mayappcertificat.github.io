@@ -3,7 +3,7 @@ import { Alert, Button } from '@/Components/UI';
 import DemandeForm, { valeursInitialesDemande } from './DemandeForm';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Create({ communes = [], pieceScannee = null }) {
+export default function Create({ communes = [], wilayas = [], pieceScannee = null }) {
     const form = useForm(valeursInitialesDemande());
     const { errors, processing } = form;
 
@@ -27,7 +27,7 @@ export default function Create({ communes = [], pieceScannee = null }) {
                     <Alert variant="error">Certains champs sont invalides. Merci de vérifier le formulaire ci-dessous.</Alert>
                 )}
 
-                <DemandeForm communes={communes} form={form} avecScan pieceScannee={pieceScannee} />
+                <DemandeForm communes={communes} wilayas={wilayas} form={form} avecScan pieceScannee={pieceScannee} />
 
                 <div className="flex flex-wrap items-center justify-end gap-3">
                     <Link
