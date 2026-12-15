@@ -418,12 +418,18 @@ class PageAuditTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Audit/Index')
                 ->has('logs.data')
-                ->has('filtres')
+                ->has('actions')
+                ->where('filtres.action', null)
             );
 
         $this->get(route('admin.audit.index', ['action' => 'demande.creee']))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1));
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('logs.data', 1)
+                ->where('filtres.action', 'demande.creee')
+                ->where('actions.0.action', 'demande.creee')
+                ->where('actions.0.total', 1)
+            );
 
         $this->get(route('agent.demandes.index'))
             ->assertOk()

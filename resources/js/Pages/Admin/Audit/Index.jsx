@@ -1,6 +1,6 @@
 import AppLayout from '@/Layouts/AppLayout';
 import Pagination from '@/Components/Pagination';
-import { Badge, Button, Card, CardHeader, EmptyRow, Input, Toolbar } from '@/Components/UI';
+import { Badge, Card, CardHeader, EmptyRow, Select, Toolbar } from '@/Components/UI';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -25,6 +25,7 @@ const actionLabels = {
     'piece.ajoutee': 'Pièce ajoutée',
     'piece.consultee': 'Pièce consultée',
     'piece.verifiee': 'Pièce vérifiée',
+    'attestation.generee': "Attestation d'hébergement générée",
     'certificat.telecharge': 'Certificat téléchargé',
     'certificat.revoque': 'Certificat révoqué',
     'commune.creee': 'Création commune',
@@ -59,22 +60,30 @@ function formaterDate(valeur) {
     }).format(date);
 }
 
-export default function Index({ logs, filtres = {} }) {
+export default function Index({ logs, actions = [], filtres = {} }) {
     const [action, setAction] = useState(filtres?.action ?? '');
 
-    const filtrer = (event) => {
-        event.preventDefault();
+    // Toutes les entrées du journal, indépendamment du filtre en cours.
+    const total = actions.reduce((somme, entree) => somme + entree.total, 0);
+
+    // Le filtre compare le code technique de l'action : on propose donc la liste
+    // des actions réellement présentes, avec leur libellé français.
+    const options = (actions.some((entree) => entree.action === action) || !action
+        ? actions
+        : [{ action, total: logs.total }, ...actions])
+        .slice()
+        .sort((a, b) =>
+            (actionLabels[a.action] ?? a.action).localeCompare(actionLabels[b.action] ?? b.action, 'fr'),
+        );
+
+    const filtrer = (valeur) => {
+        setAction(valeur);
 
         router.get(
             route('admin.audit.index'),
-            action ? { action } : {},
+            valeur ? { action: valeur } : {},
             { preserveState: true, preserveScroll: true, replace: true },
         );
-    };
-
-    const reinitialiser = () => {
-        setAction('');
-        router.get(route('admin.audit.index'), {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     return (
@@ -90,25 +99,25 @@ export default function Index({ logs, filtres = {} }) {
             <Card>
                 <CardHeader
                     title="Traçabilité"
-                    description={`${logs.total} entrée${logs.total > 1 ? 's' : ''} dans le journal.`}
+                    description={
+                        filtres?.action
+                            ? `${logs.total} entrée${logs.total > 1 ? 's' : ''} pour cette action, sur ${total} au total.`
+                            : `${total} entrée${total > 1 ? 's' : ''} dans le journal.`
+                    }
                     actions={
-                        <form onSubmit={filtrer} className="flex flex-wrap items-center gap-2">
-                            <Input
-                                value={action}
-                                onChange={(event) => setAction(event.target.value)}
-                                placeholder="Filtrer par action (ex. user.)"
-                                className="w-56"
-                                aria-label="Filtrer par action"
-                            />
-                            <Button type="submit" size="sm">
-                                Filtrer
-                            </Button>
-                            {filtres?.action && (
-                                <Button type="button" variant="secondary" size="sm" onClick={reinitialiser}>
-                                    Réinitialiser
-                                </Button>
-                            )}
-                        </form>
+                        <Select
+                            value={action}
+                            onChange={(event) => filtrer(event.target.value)}
+                            className="w-72"
+                            aria-label="Filtrer par action"
+                        >
+                            <option value="">Toutes les actions ({total})</option>
+                            {options.map((entree) => (
+                                <option key={entree.action} value={entree.action}>
+                                    {actionLabels[entree.action] ?? entree.action} ({entree.total})
+                                </option>
+                            ))}
+                        </Select>
                     }
                 />
 
@@ -131,8 +140,8 @@ export default function Index({ logs, filtres = {} }) {
                                     title="Aucune entrée"
                                     description={
                                         filtres?.action
-                                            ? "Aucune action ne correspond à ce filtre."
-                                            : "Le journal est vide pour le moment."
+                                            ? `Aucune entrée pour « ${actionLabels[filtres.action] ?? filtres.action} ».`
+                                            : 'Le journal est vide pour le moment.'
                                     }
                                 />
                             )}
