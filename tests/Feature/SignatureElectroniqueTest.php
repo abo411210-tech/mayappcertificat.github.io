@@ -44,13 +44,7 @@ class SignatureElectroniqueTest extends TestCase
         $this->citoyen = $this->utilisateur($roleCitoyen, 'citoyen@test.dz');
         $this->signataire = $this->utilisateur($roleSignataire, 'signataire@test.dz');
 
-        $this->typeAttestation = TypePiece::create([
-            'code' => 'attestation_hebergement',
-            'libelle' => 'Attestation d\'hébergement signée',
-            'concerne' => TypePiece::CONCERNE_HEBERGEUR,
-            'obligatoire' => true,
-            'est_actif' => true,
-        ]);
+        $this->typeAttestation = TypePiece::pourCode('attestation_hebergement');
     }
 
     public function test_les_deux_signatures_sont_exigees_pour_l_attestation(): void

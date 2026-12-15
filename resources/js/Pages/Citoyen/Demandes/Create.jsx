@@ -3,8 +3,8 @@ import { Alert, Button } from '@/Components/UI';
 import DemandeForm, { valeursInitialesDemande } from './DemandeForm';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Create({ communes = [], wilayas = [], pieceScannee = null }) {
-    const form = useForm(valeursInitialesDemande());
+export default function Create({ communes = [], wilayas = [], documents = [], demandeur = {} }) {
+    const form = useForm(valeursInitialesDemande(demandeur));
     const { errors, processing } = form;
 
     const soumettre = (event) => {
@@ -19,15 +19,23 @@ export default function Create({ communes = [], wilayas = [], pieceScannee = nul
             <form onSubmit={soumettre} className="space-y-6">
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                     Renseignez les informations de la demande et de votre hébergeur. Les champs marqués d'un astérisque
-                    sont obligatoires. Le scan des pièces justificatives est obligatoire : il doit être fourni par
-                    l'hébergé.
+                    sont obligatoires. Chaque pièce justificative est à scanner séparément, puis l'attestation
+                    d'hébergement est signée en ligne par l'hébergé et l'hébergeur.
                 </p>
 
                 {Object.keys(errors).length > 0 && (
                     <Alert variant="error">Certains champs sont invalides. Merci de vérifier le formulaire ci-dessous.</Alert>
                 )}
 
-                <DemandeForm communes={communes} wilayas={wilayas} form={form} avecScan pieceScannee={pieceScannee} />
+                <DemandeForm
+                    communes={communes}
+                    wilayas={wilayas}
+                    documents={documents}
+                    demandeur={demandeur}
+                    form={form}
+                    avecScan
+                    avecAttestation
+                />
 
                 <div className="flex flex-wrap items-center justify-end gap-3">
                     <Link

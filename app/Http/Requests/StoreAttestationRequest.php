@@ -2,24 +2,37 @@
 
 namespace App\Http\Requests;
 
-use App\Services\SignatureService;
+use App\Rules\SignatureElectronique;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\ValidationException;
 
 class StoreAttestationRequest extends FormRequest
 {
+    /** Champs du formulaire d'attestation, partagés avec la création de demande. */
+    public const CHAMPS = [
+        'signataire_nom',
+        'signataire_heberge_nom',
+        'signature_hebergeur',
+        'signature_heberge',
+        'lieu_signature',
+        'date_signature',
+        'lien_parente',
+        'consentement_hebergeur',
+        'consentement_heberge',
+    ];
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->route('demande'));
     }
 
-    public function rules(): array
+    /** Règles réutilisées à la création d'une demande (formulaire intégré). */
+    public static function regles(): array
     {
         return [
             'signataire_nom' => ['required', 'string', 'max:150'],
             'signataire_heberge_nom' => ['required', 'string', 'max:150'],
-            'signature_hebergeur' => ['required', 'string', 'max:2100000'],
-            'signature_heberge' => ['required', 'string', 'max:2100000'],
+            'signature_hebergeur' => ['required', 'string', 'max:2100000', new SignatureElectronique],
+            'signature_heberge' => ['required', 'string', 'max:2100000', new SignatureElectronique],
             'lieu_signature' => ['required', 'string', 'max:150'],
             'date_signature' => ['required', 'date', 'before_or_equal:today'],
             'lien_parente' => ['nullable', 'string', 'max:100'],
@@ -28,35 +41,12 @@ class StoreAttestationRequest extends FormRequest
         ];
     }
 
-    /**
-     * Vérifie que les deux signatures sont bien des images PNG dessinées.
-     */
-    public function withValidator($validator): void
+    public function rules(): array
     {
-        $validator->after(function ($validator) {
-            $signatures = app(SignatureService::class);
-
-            foreach (['signature_hebergeur', 'signature_heberge'] as $champ) {
-                $valeur = $this->input($champ);
-
-                if (! is_string($valeur) || $valeur === '') {
-                    continue;
-                }
-
-                try {
-                    $signatures->decoder($valeur, $champ);
-                } catch (ValidationException $exception) {
-                    foreach ($exception->errors() as $cle => $messages) {
-                        foreach ($messages as $message) {
-                            $validator->errors()->add($cle, $message);
-                        }
-                    }
-                }
-            }
-        });
+        return self::regles();
     }
 
-    public function messages(): array
+    public static function messagesAttestation(): array
     {
         return [
             'signature_hebergeur.required' => 'L’hébergeur doit signer l’attestation en ligne.',
@@ -66,7 +56,7 @@ class StoreAttestationRequest extends FormRequest
         ];
     }
 
-    public function attributes(): array
+    public static function attributsAttestation(): array
     {
         return [
             'signataire_nom' => 'nom et prénom du signataire (hébergeur)',
@@ -79,5 +69,15 @@ class StoreAttestationRequest extends FormRequest
             'consentement_hebergeur' => 'certification de l’hébergeur',
             'consentement_heberge' => 'certification de l’hébergé',
         ];
+    }
+
+    public function messages(): array
+    {
+        return self::messagesAttestation();
+    }
+
+    public function attributes(): array
+    {
+        return self::attributsAttestation();
     }
 }

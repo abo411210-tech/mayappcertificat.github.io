@@ -55,7 +55,7 @@ class TypePieceController extends Controller
 
     public function destroy(TypePiece $typePiece)
     {
-        if (in_array($typePiece->code, ['pieces_scannees', 'attestation_hebergement'], true)) {
+        if (array_key_exists($typePiece->code, TypePiece::DEFINITIONS)) {
             return back()->with('error', 'Ce type de pièce est requis par le formulaire citoyen : il ne peut pas être supprimé.');
         }
 

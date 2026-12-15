@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Commune;
 use App\Models\Demande;
+use App\Models\PieceJointe;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -106,6 +107,71 @@ class DemandeCommuneManuelleTest extends TestCase
         $this->assertSame(2, Commune::count());
     }
 
+    public function test_les_quatre_documents_et_l_attestation_signee_sont_enregistres(): void
+    {
+        $this->actingAs($this->citoyen)
+            ->post(route('citoyen.demandes.store'), $this->donnees())
+            ->assertRedirect();
+
+        $demande = Demande::firstOrFail();
+
+        $codes = PieceJointe::query()
+            ->where('demande_id', $demande->id)
+            ->with('typePiece:id,code')
+            ->get()
+            ->pluck('typePiece.code')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame([
+            'acte_naissance',
+            'attestation_hebergement',
+            'cni_heberge',
+            'cni_hebergeur',
+            'justif_logement',
+        ], $codes);
+
+        $attestation = $demande->fresh()->attestation;
+        $this->assertNotNull($attestation);
+        $this->assertNotNull($attestation->signe_hebergeur_at);
+        $this->assertNotNull($attestation->signe_heberge_at);
+        $this->assertTrue(Storage::disk('local')->exists($attestation->signature_hebergeur_path));
+
+        $pdf = PieceJointe::findOrFail($attestation->piece_jointe_id);
+        $this->assertSame('application/pdf', $pdf->mime);
+        $this->assertTrue(Storage::disk('local')->exists($pdf->chemin));
+
+        $this->assertTrue($demande->piecesObligatoiresManquantes()->isEmpty());
+    }
+
+    public function test_chaque_document_et_les_deux_signatures_sont_obligatoires(): void
+    {
+        $donnees = $this->donnees();
+        unset(
+            $donnees['pieces'],
+            $donnees['signature_hebergeur'],
+            $donnees['signature_heberge'],
+            $donnees['consentement_hebergeur'],
+            $donnees['consentement_heberge'],
+        );
+
+        $this->actingAs($this->citoyen)
+            ->post(route('citoyen.demandes.store'), $donnees)
+            ->assertSessionHasErrors([
+                'pieces.cni_heberge',
+                'pieces.cni_hebergeur',
+                'pieces.acte_naissance',
+                'pieces.justif_logement',
+                'signature_hebergeur',
+                'signature_heberge',
+                'consentement_hebergeur',
+                'consentement_heberge',
+            ]);
+
+        $this->assertSame(0, Demande::count());
+    }
+
     private function donnees(array $remplacements = []): array
     {
         return array_merge([
@@ -114,9 +180,28 @@ class DemandeCommuneManuelleTest extends TestCase
             'adresse_residence' => '12 rue des Oliviers',
             'date_debut_hebergement' => today()->subYear()->toDateString(),
             'observations' => 'RAS',
-            'piece_scannee' => UploadedFile::fake()->create('pieces.pdf', 100, 'application/pdf'),
+            'pieces' => [
+                'cni_heberge' => $this->fichier('cni-heberge.pdf'),
+                'cni_hebergeur' => $this->fichier('cni-hebergeur.pdf'),
+                'acte_naissance' => $this->fichier('acte-naissance.pdf'),
+                'justif_logement' => $this->fichier('justificatif-logement.pdf'),
+            ],
+            'signataire_nom' => 'Benali Karim',
+            'signataire_heberge_nom' => 'Test Citoyen',
+            'signature_hebergeur' => $this->signaturePng(1),
+            'signature_heberge' => $this->signaturePng(2),
+            'lieu_signature' => 'Oran',
+            'date_signature' => today()->toDateString(),
+            'lien_parente' => 'Père',
+            'consentement_hebergeur' => true,
+            'consentement_heberge' => true,
             'hebergeur' => $this->hebergeur(),
         ], $remplacements);
+    }
+
+    private function fichier(string $nom): UploadedFile
+    {
+        return UploadedFile::fake()->create($nom, 100, 'application/pdf');
     }
 
     private function hebergeur(): array
@@ -134,5 +219,20 @@ class DemandeCommuneManuelleTest extends TestCase
             'telephone' => '0555123456',
             'lien_parente' => 'Père',
         ];
+    }
+
+    private function signaturePng(int $variante = 1): string
+    {
+        $image = imagecreatetruecolor(160, 70);
+        $fond = imagecolorallocate($image, 255, 255, 255);
+        $encre = imagecolorallocate($image, 17, 24, 39);
+        imagefill($image, 0, 0, $fond);
+        imageline($image, 10, 30 + $variante * 5, 70, 20, $encre);
+        imageline($image, 70, 20, 150, 50 - $variante * 4, $encre);
+
+        ob_start();
+        imagepng($image);
+
+        return 'data:image/png;base64,'.base64_encode(ob_get_clean());
     }
 }

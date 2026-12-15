@@ -20,11 +20,69 @@ class TypePiece extends Model
         self::CONCERNE_LOGEMENT => 'Logement',
     ];
 
+    /**
+     * Documents exigés pour constituer une demande de certificat de résidence.
+     * L'attestation d'hébergement n'est pas scannée : elle est signée en ligne
+     * par les deux parties puis générée en PDF.
+     */
+    public const DEFINITIONS = [
+        'cni_heberge' => [
+            'libelle' => "Carte nationale d'identité du demandeur (hébergé)",
+            'concerne' => self::CONCERNE_HEBERGE,
+            'obligatoire' => true,
+        ],
+        'cni_hebergeur' => [
+            'libelle' => "Carte nationale d'identité de l'hébergeur",
+            'concerne' => self::CONCERNE_HEBERGEUR,
+            'obligatoire' => true,
+        ],
+        'acte_naissance' => [
+            'libelle' => 'Extrait de naissance du demandeur',
+            'concerne' => self::CONCERNE_HEBERGE,
+            'obligatoire' => true,
+        ],
+        'justif_logement' => [
+            'libelle' => 'Justificatif du logement (acte, bail, facture)',
+            'concerne' => self::CONCERNE_LOGEMENT,
+            'obligatoire' => true,
+        ],
+        'attestation_hebergement' => [
+            'libelle' => "Attestation d'hébergement signée",
+            'concerne' => self::CONCERNE_HEBERGEUR,
+            'obligatoire' => true,
+        ],
+    ];
+
+    /** Codes des documents à scanner lors de la création de la demande. */
+    public const DOCUMENTS_A_SCANNER = ['cni_heberge', 'cni_hebergeur', 'acte_naissance', 'justif_logement'];
+
     protected $table = 'type_pieces';
 
     protected $fillable = ['code', 'libelle', 'concerne', 'obligatoire', 'est_actif'];
 
     protected $casts = ['obligatoire' => 'boolean', 'est_actif' => 'boolean'];
+
+    /** Retrouve (ou crée) un type de pièce à partir de son code. */
+    public static function pourCode(string $code): self
+    {
+        if (! isset(self::DEFINITIONS[$code])) {
+            throw new \InvalidArgumentException("Type de pièce inconnu : {$code}");
+        }
+
+        return static::firstOrCreate(
+            ['code' => $code],
+            self::DEFINITIONS[$code] + ['est_actif' => true],
+        );
+    }
+
+    /** Liste des documents à scanner, prête pour le formulaire citoyen. */
+    public static function documentsDemande(): array
+    {
+        return collect(self::DOCUMENTS_A_SCANNER)
+            ->map(fn (string $code) => ['code' => $code] + self::DEFINITIONS[$code])
+            ->values()
+            ->all();
+    }
 
     /* ---------- Relations ---------- */
 

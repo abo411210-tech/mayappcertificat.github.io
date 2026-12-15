@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateDemandeRequest;
 use App\Models\Commune;
 use App\Models\Demande;
 use App\Models\TypePiece;
+use App\Services\AttestationService;
 use App\Services\AuditService;
 use App\Services\DemandeWorkflowService;
 use App\Services\PieceService;
@@ -22,6 +23,7 @@ class DemandeController extends Controller
     public function __construct(
         private DemandeWorkflowService $workflow,
         private PieceService $pieces,
+        private AttestationService $attestations,
     ) {}
 
     public function index(Request $request)
@@ -33,22 +35,21 @@ class DemandeController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         return Inertia::render('Citoyen/Demandes/Create', [
             'communes' => Commune::orderBy('nom_fr')->get(['id', 'nom_fr', 'wilaya']),
             'wilayas' => config('wilayas'),
-            'pieceScannee' => TypePiece::where('code', 'pieces_scannees')
-                ->where('est_actif', true)
-                ->first(['id', 'libelle']),
+            'documents' => TypePiece::documentsDemande(),
+            'demandeur' => $request->user()->only(['nom', 'prenom', 'nin']),
         ]);
     }
 
     public function store(StoreDemandeRequest $request)
     {
-        $demande = DB::transaction(function () use ($request) {
-            $data = $request->validated();
+        $data = $request->validated();
 
+        $demande = DB::transaction(function () use ($request, $data) {
             $commune = Commune::resoudre($data['commune'], $data['wilaya']);
 
             $demande = Demande::create([
@@ -65,29 +66,26 @@ class DemandeController extends Controller
             $demande->hebergeur()->create($data['hebergeur']);
             $demande->historique()->create(['user_id' => $request->user()->id, 'nouveau_statut' => 'brouillon']);
 
+            // Chaque document est stocké sur le disque privé, rattaché à son type.
+            foreach (TypePiece::DOCUMENTS_A_SCANNER as $code) {
+                $this->pieces->stocker(
+                    $demande,
+                    TypePiece::pourCode($code)->id,
+                    $request->file("pieces.{$code}"),
+                );
+            }
+
+            // L'attestation est signée en ligne par les deux parties et son PDF
+            // signé est joint au dossier dans la même transaction.
+            $this->attestations->enregistrer($demande, $data);
+
             AuditService::log('demande.creee', $demande);
 
             return $demande;
         });
 
-        // Le scan obligatoire est stocké sur le disque privé, rattaché au type dédié.
-        // firstOrCreate garantit qu'un type désactivé ou supprimé ne fasse pas perdre le fichier.
-        $typeScan = TypePiece::firstOrCreate(
-            ['code' => 'pieces_scannees'],
-            [
-                'libelle' => 'Les pièces justificatives scannées',
-                'concerne' => TypePiece::CONCERNE_HEBERGE,
-                'obligatoire' => true,
-                'est_actif' => true,
-            ],
-        );
-
-        if ($request->hasFile('piece_scannee')) {
-            $this->pieces->stocker($demande, $typeScan->id, $request->file('piece_scannee'));
-        }
-
         return redirect()->route('citoyen.demandes.show', $demande)
-            ->with('success', 'Brouillon enregistré avec les pièces justificatives scannées. Vérifiez le dossier puis soumettez-le.');
+            ->with('success', 'Brouillon enregistré avec toutes les pièces justificatives et l’attestation signée. Vérifiez le dossier puis soumettez-le.');
     }
 
     public function show(Demande $demande)

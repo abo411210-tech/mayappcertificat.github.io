@@ -1,14 +1,33 @@
-import { Card, CardHeader, Field, Input, Textarea } from '@/Components/UI';
+import SignaturePad from '@/Components/SignaturePad';
+import { Card, CardHeader, Checkbox, Field, Input, Textarea, buttonClass } from '@/Components/UI';
 import { valeurDateInput } from '@/Components/DemandeUi';
 
-export function valeursInitialesDemande() {
+const aujourdhui = new Date().toISOString().slice(0, 10);
+
+const nomComplet = (personne = {}) => `${personne.prenom ?? ''} ${personne.nom ?? ''}`.trim();
+
+export function valeursInitialesDemande(demandeur = {}) {
     return {
         commune: '',
         wilaya: '',
         adresse_residence: '',
         date_debut_hebergement: '',
         observations: '',
-        piece_scannee: null,
+        pieces: {
+            cni_heberge: null,
+            cni_hebergeur: null,
+            acte_naissance: null,
+            justif_logement: null,
+        },
+        signataire_nom: '',
+        signataire_heberge_nom: nomComplet(demandeur),
+        signature_hebergeur: null,
+        signature_heberge: null,
+        lieu_signature: '',
+        date_signature: aujourdhui,
+        lien_parente: '',
+        consentement_hebergeur: false,
+        consentement_heberge: false,
         hebergeur: {
             nom: '',
             prenom: '',
@@ -34,6 +53,7 @@ export function valeursDepuisDemande(demande) {
         adresse_residence: demande.adresse_residence ?? '',
         date_debut_hebergement: valeurDateInput(demande.date_debut_hebergement),
         observations: demande.observations ?? '',
+        pieces: {},
         hebergeur: {
             nom: hebergeur.nom ?? '',
             prenom: hebergeur.prenom ?? '',
@@ -50,11 +70,23 @@ export function valeursDepuisDemande(demande) {
     };
 }
 
-export default function DemandeForm({ communes = [], wilayas = [], form, avecScan = false, pieceScannee = null }) {
+export default function DemandeForm({
+    communes = [],
+    wilayas = [],
+    documents = [],
+    demandeur = {},
+    form,
+    avecScan = false,
+    avecAttestation = false,
+}) {
     const { data, setData, errors } = form;
 
     const majHebergeur = (champ, valeur) => {
         setData('hebergeur', { ...data.hebergeur, [champ]: valeur });
+    };
+
+    const majDocument = (code, fichier) => {
+        setData('pieces', { ...(data.pieces ?? {}), [code]: fichier });
     };
 
     return (
@@ -294,41 +326,220 @@ export default function DemandeForm({ communes = [], wilayas = [], form, avecSca
             {avecScan && (
                 <Card>
                     <CardHeader
-                        title="Les pièces justificatives scannées"
-                        description="Document scanné fourni par l'hébergé. Ce champ est obligatoire pour constituer le dossier."
+                        title="Pièces justificatives à scanner"
+                        description="Scannez chaque document séparément : PDF, JPG ou PNG (5 Mo maximum par fichier)."
                     />
 
-                    <div className="space-y-4 px-6 py-5">
-                        <Field
-                            label="Les pièces justificatives scannées"
-                            htmlFor="piece_scannee"
-                            required
-                            error={errors.piece_scannee}
-                            hint="Scannez l'ensemble des pièces justificatives en un seul fichier PDF, JPG ou PNG (5 Mo maximum)."
-                        >
-                            <input
-                                id="piece_scannee"
-                                name="piece_scannee"
-                                type="file"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={(event) => setData('piece_scannee', event.target.files?.[0] ?? null)}
+                    <div className="space-y-3 px-6 py-5">
+                        {documents.map((document) => {
+                            const champ = `pieces.${document.code}`;
+                            const fichier = data.pieces?.[document.code] ?? null;
+
+                            return (
+                                <div
+                                    key={document.code}
+                                    className="rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                {document.libelle}
+                                                {document.obligatoire && <span className="ml-0.5 text-red-500">*</span>}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                                {fichier
+                                                    ? `${fichier.name}${fichier.size ? ` (${Math.ceil(fichier.size / 1024)} Ko)` : ''}`
+                                                    : 'Aucun fichier sélectionné.'}
+                                            </p>
+                                        </div>
+
+                                        <div className="flex items-center gap-3">
+                                            <input
+                                                id={`document_${document.code}`}
+                                                type="file"
+                                                accept=".pdf,.jpg,.jpeg,.png"
+                                                className="sr-only"
+                                                onChange={(event) => {
+                                                    majDocument(document.code, event.target.files?.[0] ?? null);
+                                                    event.target.value = '';
+                                                }}
+                                            />
+                                            <label
+                                                htmlFor={`document_${document.code}`}
+                                                className={buttonClass('secondary', 'sm', 'cursor-pointer')}
+                                            >
+                                                {fichier ? 'Remplacer' : 'Scanner'}
+                                            </label>
+                                            {fichier && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => majDocument(document.code, null)}
+                                                    className="text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                                                >
+                                                    Retirer
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {errors[champ] && (
+                                        <p className="mt-2 text-sm text-red-600 dark:text-red-400">{errors[champ]}</p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </Card>
+            )}
+
+            {avecAttestation && (
+                <Card>
+                    <CardHeader
+                        title="Attestation d'hébergement"
+                        description="Formulaire à remplir conjointement par l'hébergé et l'hébergeur. Les deux parties signent en ligne ; le PDF signé est joint au dossier."
+                    />
+
+                    <div className="space-y-5 px-6 py-5">
+                        <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200">
+                            <p>
+                                <span className="font-medium">Hébergé(e) :</span>{' '}
+                                {nomComplet(demandeur) || data.signataire_heberge_nom || '—'}
+                                {demandeur.nin ? ` — NIN ${demandeur.nin}` : ''}
+                            </p>
+                            <p className="mt-1">
+                                <span className="font-medium">Hébergeur :</span>{' '}
+                                {`${data.hebergeur.prenom} ${data.hebergeur.nom}`.trim() || '—'}
+                                {data.hebergeur.nin ? ` — NIN ${data.hebergeur.nin}` : ''}
+                            </p>
+                            <p className="mt-1">
+                                <span className="font-medium">Adresse :</span> {data.adresse_residence || '—'}
+                            </p>
+                            <p className="mt-1">
+                                <span className="font-medium">Hébergé(e) depuis le :</span>{' '}
+                                {valeurDateInput(data.date_debut_hebergement) || '—'}
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <Field
+                                label="Nom et prénom du signataire (hébergeur)"
+                                htmlFor="signataire_nom"
                                 required
-                                className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:file:bg-indigo-900/40 dark:file:text-indigo-200"
+                                error={errors.signataire_nom}
+                            >
+                                <Input
+                                    id="signataire_nom"
+                                    value={data.signataire_nom ?? ''}
+                                    onChange={(event) => setData('signataire_nom', event.target.value)}
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Nom et prénom du signataire (hébergé)"
+                                htmlFor="signataire_heberge_nom"
+                                required
+                                error={errors.signataire_heberge_nom}
+                            >
+                                <Input
+                                    id="signataire_heberge_nom"
+                                    value={data.signataire_heberge_nom ?? ''}
+                                    onChange={(event) => setData('signataire_heberge_nom', event.target.value)}
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Lien de parenté"
+                                htmlFor="lien_parente"
+                                error={errors.lien_parente}
+                                hint="Facultatif."
+                            >
+                                <Input
+                                    id="lien_parente"
+                                    value={data.lien_parente ?? ''}
+                                    onChange={(event) => setData('lien_parente', event.target.value)}
+                                />
+                            </Field>
+
+                            <Field
+                                label="Lieu de signature"
+                                htmlFor="lieu_signature"
+                                required
+                                error={errors.lieu_signature}
+                            >
+                                <Input
+                                    id="lieu_signature"
+                                    value={data.lieu_signature ?? ''}
+                                    onChange={(event) => setData('lieu_signature', event.target.value)}
+                                    placeholder={data.commune || 'Ex. Oran'}
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Date de signature"
+                                htmlFor="date_signature"
+                                required
+                                error={errors.date_signature}
+                            >
+                                <Input
+                                    id="date_signature"
+                                    type="date"
+                                    value={data.date_signature ?? ''}
+                                    max={aujourdhui}
+                                    onChange={(event) => setData('date_signature', event.target.value)}
+                                    required
+                                />
+                            </Field>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            <SignaturePad
+                                label="Signature électronique de l'hébergeur"
+                                value={data.signature_hebergeur}
+                                onChange={(valeur) => setData('signature_hebergeur', valeur)}
+                                error={errors.signature_hebergeur}
+                                hint="L'hébergeur signe ici avec la souris ou le doigt."
                             />
-                        </Field>
+                            <SignaturePad
+                                label="Signature électronique de l'hébergé"
+                                value={data.signature_heberge}
+                                onChange={(valeur) => setData('signature_heberge', valeur)}
+                                error={errors.signature_heberge}
+                                hint="L'hébergé signe ici avec la souris ou le doigt."
+                            />
+                        </div>
 
-                        {data.piece_scannee && (
-                            <p className="text-sm text-gray-600 dark:text-gray-300">
-                                Fichier sélectionné : <strong>{data.piece_scannee.name}</strong>
-                                {data.piece_scannee.size ? ` (${Math.ceil(data.piece_scannee.size / 1024)} Ko)` : ''}
-                            </p>
-                        )}
+                        <div className="space-y-3">
+                            <div>
+                                <Checkbox
+                                    id="consentement_hebergeur"
+                                    checked={data.consentement_hebergeur}
+                                    onChange={(event) => setData('consentement_hebergeur', event.target.checked)}
+                                    label="L'hébergeur signe et certifie sur l'honneur l'exactitude des informations."
+                                />
+                                {errors.consentement_hebergeur && (
+                                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                                        {errors.consentement_hebergeur}
+                                    </p>
+                                )}
+                            </div>
 
-                        {pieceScannee?.libelle && (
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                Type de pièce enregistré : {pieceScannee.libelle}.
-                            </p>
-                        )}
+                            <div>
+                                <Checkbox
+                                    id="consentement_heberge"
+                                    checked={data.consentement_heberge}
+                                    onChange={(event) => setData('consentement_heberge', event.target.checked)}
+                                    label="L'hébergé signe et certifie sur l'honneur l'exactitude des informations."
+                                />
+                                {errors.consentement_heberge && (
+                                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                                        {errors.consentement_heberge}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 </Card>
             )}
