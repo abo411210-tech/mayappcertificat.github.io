@@ -213,7 +213,6 @@ return [
         'date_signature' => 'date de signature',
         'consentement_hebergeur' => "certification de l'hébergeur",
         'consentement_heberge' => "certification de l'hébergé",
-        'piece_scannee' => 'Les pièces justificatives scannées',
         'hebergeur.nin' => 'NIN de l’hébergeur',
         'token' => 'jeton',
     ],
